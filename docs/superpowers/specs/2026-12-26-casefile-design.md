@@ -26,7 +26,7 @@ A portfolio project that shows a multi-agent system kept under control, and meas
 - YAGNI, KISS, Ponytail (full). Test-first.
 - Python 3.12+, uv, pytest, ruff. Same layout as `dryrun-v2`.
 - Runs on an M3 Pro with 18 GB, so one model is loaded at a time.
-- Nothing goes on GitHub without the owner's yes. NHTSA's reuse terms are not confirmed, so downloaded data, generated claims and raw runs stay out of git.
+- Nothing goes on GitHub without the owner's yes. The owner supplied NHTSA's terms of use: information on its website "is public information and may be freely copied and distributed" (Claude could not open the page to check; it blocks automated requests). So generated claims and result files are committed, with NHTSA credited. The 7.9 MB download is not, because `fetch` gets it.
 
 ## Approaches
 
