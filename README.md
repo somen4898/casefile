@@ -1,18 +1,75 @@
 # Casefile
 
-**Do three AI agents check car insurance claims better than one? In this test, no.**
+**A LangGraph workflow where AI agents check car insurance claims, then stop and wait for a person to decide.**
+
+I also used it to test whether three agents beat one. In this test, they didn't.
 
 [![ci](https://github.com/somen4898/casefile/actions/workflows/ci.yml/badge.svg)](https://github.com/somen4898/casefile/actions/workflows/ci.yml)
+![langgraph](https://img.shields.io/badge/LangGraph-human--in--the--loop-orange)
 ![python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
-[Overview](#overview) · [Results](#results) · [What it looks for](#what-it-looks-for) · [How it works](#how-it-works) · [Limits of the test](#limits-of-the-test) · [Run it](#run-it)
+[How it works](#how-it-works) · [The experiment](#the-experiment) · [Results](#results) · [What it looks for](#what-it-looks-for) · [Limits of the test](#limits-of-the-test) · [Run it](#run-it)
 
-## Overview
+## How it works
 
-Teams of AI agents are popular, but they cost more to run than a single agent. I wanted to measure whether the extra agents are worth it.
+The agents read the papers of a claim, code checks the facts, and the graph recommends *pay* or *query*. Then it **pauses and saves itself**. It finishes only when a person approves or rejects.
 
-Casefile reads the papers of a car insurance claim, looks for problems and recommends *pay* or *query*. A person always makes the final decision. I built it three ways and gave each one the same 100 claims.
+```mermaid
+flowchart TB
+    P[/Claim papers/] --> E
+    E[<b>Extractor</b><br/>copies the details] --> C[<b>Code checks</b><br/>dates and amounts]
+    C --> I[<b>Investigator</b><br/>reads the sides]
+    I --> R[<b>Reviewer</b><br/>accepts or refuses]
+    R -- "sent back, at most twice" --> I
+    R -- accepted --> D[<b>Code recommends</b><br/>pay or query]
+    R -. "a limit is reached" .-> X[<b>Handed over</b><br/>unfinished]
+    D --> W{{<b>PAUSED</b><br/>a person decides}}
+    X --> W
+    W -- approve --> A([Approval recorded])
+    W -- reject --> B([Rejection recorded])
+
+    classDef agent fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef code fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    classDef person fill:#fde68a,stroke:#d97706,color:#78350f,stroke-width:3px
+    class E,I,R agent
+    class C,D,X code
+    class W person
+```
+
+Blue boxes are AI agents, grey boxes are plain code, and yellow is the person. No path goes around the person, not even when a run fails.
+
+### What LangGraph does here
+
+| Need | How it is done |
+| --- | --- |
+| Pause for a person | `interrupt()` stops the graph before it can finish |
+| Carry on after the answer | `Command(resume=...)`, sent by `casefile approve` or `casefile reject` |
+| Survive a crash or restart | every step is saved to SQLite, so a stopped run picks up where it was |
+| Go back and run again | `casefile replay` restarts from a saved step ([example](results/replay.txt)) |
+| Send work back | a conditional edge from the reviewer to the investigator, with a limit |
+
+### Safety rules
+
+- **It never pays.** There is no payout action. Every run ends by waiting for a person.
+- **It always stops.** At most 12 model calls, 2 send-backs and 2,000 tokens per answer, and no new call after 30,000 tokens. Any agent that hits a limit hands the claim to a person.
+- **It has to quote.** Each side comes with a quote from the papers. An invented quote gets one retry, then the claim goes to a person.
+
+### Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/casefile/graph.py` | the three versions, their prompts and limits (LangGraph) |
+| `src/casefile/claims.py`, `ciss.py` | building claims from the crash data |
+| `src/casefile/checks.py` | the rules that plain code checks |
+| `src/casefile/run.py`, `report.py` | running, resuming, replaying and scoring |
+| `claims/` | 30 practice claims and 100 test claims |
+| `results/` | every answer from every run, and the reports |
+| [`docs/`](docs/superpowers/specs/2026-12-26-casefile-design.md) | the design, with the rules set before the test, and the tuning log |
+
+## The experiment
+
+Teams of AI agents are popular, but they cost more to run than a single agent. I wanted to measure whether the extra agents are worth it, so I built the graph three ways and gave each one the same 100 claims. For the test every run stopped at the pause, and no decisions were made up.
 
 ```mermaid
 flowchart TB
@@ -27,7 +84,7 @@ flowchart TB
 
 `selfcheck` is the control. Without it, a win for `multi` could just mean that checking twice helps.
 
-Everything runs on a laptop with a free local model (`qwen3.5:9b`).
+All three use the same model, papers, rules and code checks. Everything runs on a laptop with a free local model (`qwen3.5:9b`).
 
 ## Results
 
@@ -115,51 +172,6 @@ Here is one claim, shortened. The two papers disagree, so it should be queried:
 | | The planted problems |
 
 No real claim or customer is involved.
-
-## How it works
-
-This is the three-agent version. Blue boxes are AI agents and grey boxes are plain code.
-
-```mermaid
-flowchart TB
-    P[/Claim papers/] --> E[<b>Extractor</b><br/>copies dates, amounts and parts]
-    E --> C[<b>Code checks</b><br/>expired, over limit, duplicate]
-    C --> I[<b>Investigator</b><br/>reads which side each paper points to]
-    I --> R[<b>Reviewer</b><br/>accepts or sends back]
-    R -- "sent back, at most twice" --> I
-    R -- accepted --> D[<b>Code compares the sides</b><br/>and recommends pay or query]
-    D --> W([A person approves or rejects])
-    R -. "a limit is reached" .-> X[Handed over unfinished]
-    X --> W
-
-    classDef agent fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
-    classDef code fill:#f1f5f9,stroke:#64748b,color:#0f172a
-    classDef person fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class E,I,R agent
-    class C,D,X code
-    class W person
-```
-
-The other two versions use the same model, papers, rules and code checks. `single` does all the reading in one call. `selfcheck` does the same, then checks its own answer up to twice.
-
-### Safety rules
-
-- **It never pays.** There is no payout action. Every run ends by waiting for a person.
-- **It always stops.** At most 12 model calls, 2 send-backs and 2,000 tokens per answer, and no new call after 30,000 tokens. Any agent that hits a limit hands the claim to a person.
-- **It has to quote.** Each side comes with a quote from the papers. An invented quote gets one retry, then the claim goes to a person.
-- **It can continue and replay.** Every step is saved, so a stopped run picks up where it was and a finished one can be run again from a saved step ([example](results/replay.txt)).
-
-### Where things are
-
-| Path | What it holds |
-| --- | --- |
-| `src/casefile/graph.py` | the three versions, their prompts and limits (LangGraph) |
-| `src/casefile/claims.py`, `ciss.py` | building claims from the crash data |
-| `src/casefile/checks.py` | the rules that plain code checks |
-| `src/casefile/run.py`, `report.py` | running, resuming, replaying and scoring |
-| `claims/` | 30 practice claims and 100 test claims |
-| `results/` | every answer from every run, and the reports |
-| [`docs/`](docs/superpowers/specs/2026-12-26-casefile-design.md) | the design, with the rules set before the test, and the tuning log |
 
 ## Limits of the test
 
