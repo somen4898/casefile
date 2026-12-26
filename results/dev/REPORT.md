@@ -13,9 +13,9 @@ that checks its own work, and `multi` is three agents with a review step.
 <!-- results -->
 | Version | Caught right | Clean claims wrongly queried |
 | --- | --- | --- |
-| single | 6/14 (43%) | 0/10 (0%) |
-| selfcheck | 10/14 (71%) | 0/10 (0%) |
-| multi | 0/14 (0%) | 0/10 (0%) |
+| single | 11/14 (79%) | 0/10 (0%) |
+| selfcheck | 12/14 (86%) | 0/10 (0%) |
+| multi | 10/14 (71%) | 1/10 (10%) |
 <!-- /results -->
 
 ## Is the difference real?
@@ -26,8 +26,8 @@ this test cannot tell the two versions apart.
 
 | Comparison | Difference | 95% interval |
 | --- | --- | --- |
-| multi - single | -43 | -71 to -14 |
-| multi - selfcheck | -71 | -93 to -50 |
+| multi - single | -7 | -29 to +14 |
+| multi - selfcheck | -14 | -43 to +14 |
 
 ## Each problem type
 
@@ -35,16 +35,16 @@ Claims with this problem that were reported as exactly that problem.
 
 | Problem | single | selfcheck | multi |
 | --- | --- | --- | --- |
-| expired_policy | 1/2 (50%) | 2/2 (100%) | 1/2 (50%) |
+| expired_policy | 1/2 (50%) | 1/2 (50%) | 0/2 (0%) |
 | over_limit | 2/2 (100%) | 2/2 (100%) | 2/2 (100%) |
-| duplicate_claim | 1/2 (50%) | 1/2 (50%) | 0/2 (0%) |
-| damage_mismatch | 2/7 (29%) | 4/7 (57%) | 0/7 (0%) |
-| story_mismatch | 4/7 (57%) | 6/7 (86%) | 0/7 (0%) |
+| duplicate_claim | 1/2 (50%) | 1/2 (50%) | 1/2 (50%) |
+| damage_mismatch | 6/7 (86%) | 7/7 (100%) | 4/7 (57%) |
+| story_mismatch | 5/7 (71%) | 5/7 (71%) | 6/7 (86%) |
 
 ## Before the review
 
 How often the first answer of the investigating agent in `multi` was already exactly
-right: 8/14 (57%) of the planted claims that only an agent can find.
+right: 11/14 (79%) of the planted claims that only an agent can find.
 Compare with `multi` in the main result to see what the review changed.
 
 ## Reading the papers
@@ -59,8 +59,8 @@ How often each detail was copied correctly from the papers. No answer counts as 
 | limit | 30/30 (100%) | 30/30 (100%) | 30/30 (100%) |
 | crash_date | 30/30 (100%) | 30/30 (100%) | 30/30 (100%) |
 | amount | 30/30 (100%) | 30/30 (100%) | 30/30 (100%) |
-| parts | 18/30 (60%) | 18/30 (60%) | 3/30 (10%) |
-| prior_claims | 29/30 (97%) | 29/30 (97%) | 28/30 (93%) |
+| parts | 30/30 (100%) | 30/30 (100%) | 30/30 (100%) |
+| prior_claims | 29/30 (97%) | 29/30 (97%) | 29/30 (97%) |
 
 ## Giving up and sending back
 
@@ -70,8 +70,8 @@ the work, or `selfcheck` corrected its own answer, over all claims.
 | Version | Escalated | Send-backs |
 | --- | --- | --- |
 | single | 0 | 0 |
-| selfcheck | 0 | 40 |
-| multi | 14 | 28 |
+| selfcheck | 0 | 1 |
+| multi | 2 | 8 |
 
 ## Cost per claim
 
@@ -80,14 +80,14 @@ wrote, and seconds are the time taken.
 
 | Version | Calls | Tokens | Seconds |
 | --- | --- | --- | --- |
-| single | 1.0 | 879 | 10.9 |
-| selfcheck | 2.7 | 2053 | 18.2 |
-| multi | 4.9 | 3509 | 28.3 |
+| single | 1.0 | 942 | 11.4 |
+| selfcheck | 2.0 | 1804 | 16.1 |
+| multi | 3.5 | 2770 | 22.4 |
 
 ```mermaid
 xychart-beta
     title "Mean tokens per claim"
     x-axis [single, selfcheck, multi]
-    y-axis "Tokens" 0 --> 3860
-    bar [879, 2053, 3509]
+    y-axis "Tokens" 0 --> 3048
+    bar [942, 1804, 2770]
 ```

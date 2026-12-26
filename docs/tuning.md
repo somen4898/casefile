@@ -34,3 +34,8 @@ Decided before revision 3 was run: all versions use one revision, the one with t
 
 | Revision | Version | Agent-found right | Clean wrongly queried | Notes |
 |---|---|---|---|---|
+| 3 | single | 11/14 | 0/10 | Misses are misread sides, mostly taking V2's side for V1's. |
+| 3 | selfcheck | 12/14 | 0/10 | Fixed one misreading and accepted the rest. |
+| 3 | multi | 10/14 | 1/10 | The reviewer accepted wrong readings, and twice sent back a right one until the limit because the papers disagreed. |
+
+**Frozen: revision 3 for all versions** (33 of 42 summed over the versions, against 16 of 42 for revision 0). The "too easy" limit was not reached (11 of 14 is below 13), so the claims stay as built. The test claims are run once from here.
