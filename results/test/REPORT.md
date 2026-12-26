@@ -41,11 +41,15 @@ Claims with this problem that were reported as exactly that problem.
 | damage_mismatch | 18/20 (90%) | 18/20 (90%) | 12/20 (60%) |
 | story_mismatch | 15/20 (75%) | 15/20 (75%) | 15/20 (75%) |
 
-## Before the review
+## What the review changed
 
-How often the first answer of the investigating agent in `multi` was already exactly
-right: 32/40 (80%) of the planted claims that only an agent can find.
-Compare with `multi` in the main result to see what the review changed.
+The first answer of the investigating agent in `multi`, against the end of the run.
+Planted means claims with a problem that only an agent can find.
+
+| Claims | Stayed right | Right, then lost | Fixed | Stayed wrong |
+| --- | --- | --- | --- | --- |
+| planted | 25 | 7 | 2 | 6 |
+| clean | 35 | 0 | 0 | 7 |
 
 ## Reading the papers
 
@@ -76,13 +80,15 @@ the work, or `selfcheck` corrected its own answer, over all claims.
 ## Cost per claim
 
 Averages. Calls are requests to the model, tokens are the pieces of text it read and
-wrote, and seconds are the time taken.
+wrote, and seconds are the time taken. The runs were local and free: the last column
+estimates the same tokens at [DeepInfra's price](https://deepinfra.com/Qwen/Qwen3.5-9B) on 2026-12-26,
+$0.10 per million tokens read and $0.15 per million written.
 
-| Version | Calls | Tokens | Seconds |
-| --- | --- | --- | --- |
-| single | 1.0 | 951 | 11.5 |
-| selfcheck | 2.0 | 1819 | 16.3 |
-| multi | 3.4 | 2551 | 19.0 |
+| Version | Calls | Tokens | Seconds | Hosted, per 1,000 claims |
+| --- | --- | --- | --- | --- |
+| single | 1.0 | 951 | 11.5 | $0.11 |
+| selfcheck | 2.0 | 1819 | 16.3 | $0.21 |
+| multi | 3.4 | 2551 | 19.0 | $0.28 |
 
 ```mermaid
 xychart-beta

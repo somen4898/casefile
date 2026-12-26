@@ -131,14 +131,26 @@ def test_other_numbers(tmp_path):
     assert "| multi - single | +50 | +0 to +100 |" in text
     assert "| multi - selfcheck | +100 | +100 to +100 |" in text
     assert "| expired_policy | 1/1 (100%) | 0/1 (0%) | 1/1 (100%) |" in text
-    assert "right: 1/2 (50%) of the planted claims" in text
+    assert "| planted | 1 | 0 | 1 | 0 |" in text
+    assert "| clean | 2 | 0 | 0 | 0 |" in text
     assert "| limit | 5/5 (100%) | 4/5 (80%) | 4/5 (80%) |" in text
     assert "| parts | 5/5 (100%) | 4/5 (80%) | 5/5 (100%) |" in text
     assert "| prior_claims | 5/5 (100%) | 4/5 (80%) | 5/5 (100%) |" in text
     assert "| selfcheck | 1 | 0 |" in text
     assert "| multi | 0 | 2 |" in text
-    assert "| multi | 2.0 | 184 | 3.0 |" in text
+    assert "| multi | 2.0 | 184 | 3.0 | $0.02 |" in text
     assert "bar [100, 100, 184]" in text
+
+
+def test_a_right_first_answer_lost_in_review_is_counted(tmp_path):
+    rows = example()
+    lost = {"first_findings": ["damage_mismatch"], "escalated": "send-back limit"}
+    rows["multi"][0] = result("d", "multi", ["damage_mismatch"], **lost)
+    rows["multi"][2] = result("c1", "multi", ["story_mismatch"], first_findings=["story_mismatch"])
+    build(tmp_path, rows)
+    text = write(tmp_path)
+    assert "| planted | 0 | 1 | 1 | 0 |" in text
+    assert "| clean | 1 | 0 | 0 | 1 |" in text
 
 
 def test_paired_interval():

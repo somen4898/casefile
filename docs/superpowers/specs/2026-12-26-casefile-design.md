@@ -130,7 +130,7 @@ All use the same papers, model, temperature 0, seed, code checks, retry rule, re
 
 ## Commands
 
-`casefile fetch`, `casefile build`, `casefile run --agent single|selfcheck|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
+`casefile fetch`, `casefile build`, `casefile run --version single|selfcheck|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
 
 ## Done means
 

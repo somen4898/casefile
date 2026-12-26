@@ -2,6 +2,7 @@
 
 import json
 import random
+from collections import Counter
 from math import ceil
 from pathlib import Path
 from typing import get_args
@@ -10,6 +11,9 @@ from casefile.graph import VERSIONS
 from casefile.models import AgentProblem, Claim, Fields, ProblemType
 
 RESAMPLES = 10_000
+# US dollars per million tokens for the same model, hosted. Every run here was local and free.
+PRICE_IN, PRICE_OUT = 0.10, 0.15
+PRICE_SOURCE = "[DeepInfra's price](https://deepinfra.com/Qwen/Qwen3.5-9B) on 2026-12-26"
 
 
 def right(claim: Claim, result: dict) -> bool:
@@ -85,11 +89,15 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
     types = [t for part in get_args(ProblemType) for t in (get_args(part) or (part,))]
     by_type = [[t, *(_share(rights(v, t)) for v in VERSIONS)] for t in types]
 
-    first = [
-        set(r["first_findings"]) == {c.planted}
-        for c, r in zip(claims, runs["multi"])
-        if c.planted in agent
-    ]
+    review = []
+    for name, planted in [("planted", agent), ("clean", (None,))]:
+        moves = Counter(
+            (set(r["first_findings"]) == ({c.planted} if c.planted else set()), right(c, r))
+            for c, r in zip(claims, runs["multi"])
+            if c.planted in planted
+        )
+        order = [(True, True), (True, False), (False, True), (False, False)]
+        review.append([name, *(moves[move] for move in order)])
 
     fields = [
         [name, *(_share([_field_right(c, r, name) for c, r in zip(claims, runs[v])]) for v in runs)]
@@ -105,10 +113,12 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
         return sum(r[k] for r in rows for k in keys) / len(rows)
 
     tokens = [round(mean_of(rows, "tokens_in", "tokens_out")) for rows in runs.values()]
-    costs = [
-        [v, f"{mean_of(rows, 'calls'):.1f}", n, f"{mean_of(rows, 'seconds'):.1f}"]
-        for (v, rows), n in zip(runs.items(), tokens)
-    ]
+    costs = []
+    for (v, rows), n in zip(runs.items(), tokens):
+        # Dollars per million tokens, so a thousand claims is a thousandth of tokens x price.
+        price = mean_of(rows, "tokens_in") * PRICE_IN + mean_of(rows, "tokens_out") * PRICE_OUT
+        calls, seconds = mean_of(rows, "calls"), mean_of(rows, "seconds")
+        costs.append([v, f"{calls:.1f}", n, f"{seconds:.1f}", f"${price / 1000:.2f}"])
 
     lines = [
         f"# Results: {split} claims",
@@ -141,11 +151,12 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
         "",
         *_table(["Problem", *VERSIONS], by_type),
         "",
-        "## Before the review",
+        "## What the review changed",
         "",
-        "How often the first answer of the investigating agent in `multi` was already exactly",
-        f"right: {_share(first)} of the planted claims that only an agent can find.",
-        "Compare with `multi` in the main result to see what the review changed.",
+        "The first answer of the investigating agent in `multi`, against the end of the run.",
+        "Planted means claims with a problem that only an agent can find.",
+        "",
+        *_table(["Claims", "Stayed right", "Right, then lost", "Fixed", "Stayed wrong"], review),
         "",
         "## Reading the papers",
         "",
@@ -163,9 +174,11 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
         "## Cost per claim",
         "",
         "Averages. Calls are requests to the model, tokens are the pieces of text it read and",
-        "wrote, and seconds are the time taken.",
+        "wrote, and seconds are the time taken. The runs were local and free: the last column",
+        f"estimates the same tokens at {PRICE_SOURCE},",
+        f"${PRICE_IN:.2f} per million tokens read and ${PRICE_OUT:.2f} per million written.",
         "",
-        *_table(["Version", "Calls", "Tokens", "Seconds"], costs),
+        *_table(["Version", "Calls", "Tokens", "Seconds", "Hosted, per 1,000 claims"], costs),
         "",
         "```mermaid",
         "xychart-beta",

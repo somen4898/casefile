@@ -1,0 +1,4 @@
+$ casefile replay multi-test-081
+before: {'recommendation': 'query', 'problems': ['story_mismatch']}
+after:  {'recommendation': 'query', 'problems': ['story_mismatch']}
+same:   True
