@@ -88,18 +88,18 @@ any limit reached -> escalated, waits for a person
 
 - **Extractor** (model): reads the papers as text and fills typed fields: dates, amounts, limit, policy number, parts, prior claims.
 - **Code checks:** the three rules above, run on the extracted fields. No model.
-- **Investigator** (model): compares the crash report with the statement and the estimate. Returns findings, each with a problem type and an exact quote from the papers.
-- **Reviewer** (model): reads the papers and the findings, including an empty list. It accepts, or sends the work back with typed reasons: `missed_problem`, `unsupported_finding` or `wrong_type`.
+- **Investigator** (model): reads which side of the insured car the crash report, the statement and each estimated part point to, each with an exact quote. Code compares the sides: a part on another side than the report is a `damage_mismatch`, a statement naming another side is a `story_mismatch`. (Changed in tuning, see `docs/tuning.md`: the model read the sides well but judged them badly.)
+- **Reviewer** (model): reads the papers and the investigator's reading. It accepts, or sends the work back with typed reasons: `misread_report`, `misread_statement` or `misread_estimate`.
 - **Recommendation** (code): any finding means `query`, none means `pay`. A run that hits a limit is `escalated`.
 - **Person:** the graph pauses with LangGraph `interrupt()`. `casefile approve` or `casefile reject` records the answer. Evaluation stops at the pause and never invents an approval.
 
 Agents pass typed Pydantic objects, never free text on its own. Ollama is given the JSON schema. An answer that is invalid, or that quotes something not in the papers, gets one retry, which counts towards the limits, and then the run is escalated. This is the same in every version.
 
-**Limits (call, adjustable only on development claims):** 12 model calls, 2 send-backs, 30,000 tokens per claim. They are checked before each model call, so a run can pass the token limit by at most one call.
+**Limits (call, adjustable only on development claims):** 12 model calls, 2 send-backs, 30,000 tokens per claim, and 2,000 tokens per answer. The claim limits are checked before each model call, so a run can pass the token limit by at most one call.
 
 **State:** LangGraph's SQLite checkpointer, one file, one thread per claim and run.
 
-**Trace:** one JSON line per step in `runs/<run>/trace.jsonl`: claim, step, tokens in and out, seconds, outcome.
+**Trace:** every result line in `results/<split>/<version>.jsonl` holds its own trace, one entry per step: step, tokens in and out, seconds, outcome, output.
 
 ## The versions compared
 
@@ -107,13 +107,18 @@ All use the same papers, model, temperature 0, seed, code checks, retry rule, re
 
 | Version | What it does |
 |---|---|
-| `single` | One call returns the extracted fields and the findings together. Built first. |
+| `single` | One call returns the extracted fields and the reading of the sides together. Built first. |
 | `selfcheck` | `single`, then the same agent is shown its own answer and asked to accept or correct it, at most 2 times. |
 | `multi` | The three agents above. |
 
 `selfcheck` is the control. If `multi` beats `single` but not `selfcheck`, the gain came from checking twice, not from having several agents. The investigator's first answer is also scored, from the trace, to separate splitting from reviewing.
 
-**Fair tuning:** each version gets at most three prompt revisions, on development claims only, each logged with its score in `docs/tuning.md`.
+**Fair tuning:** at most three prompt revisions, on development claims only, each logged with its score in `docs/tuning.md`. All versions use the same revision, because the only difference between them should be splitting and reviewing.
+
+**Two differences found after the test**, by the final review. They were not intended, the README reports both, and the prompts and results were left as they were:
+
+- At the send-back limit `multi` is escalated, which scores as wrong. `selfcheck` keeps its last answer. The report also gives the score for `multi` under the second rule.
+- The reviewer gives its verdict before its reasons. `selfcheck` gives its verdict after its corrected reading.
 
 ## Models (call)
 
@@ -130,7 +135,7 @@ All use the same papers, model, temperature 0, seed, code checks, retry rule, re
 
 ## Commands
 
-`casefile fetch`, `casefile build`, `casefile run --agent single|selfcheck|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
+`casefile fetch`, `casefile build`, `casefile run --version single|selfcheck|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
 
 ## Done means
 
