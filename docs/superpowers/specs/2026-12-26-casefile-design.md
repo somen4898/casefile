@@ -6,7 +6,7 @@ Status: the owner chose the project and approach A, and told Claude to make the 
 
 A portfolio project that shows a multi-agent system kept under control, and measures whether several agents were worth it.
 
-**The question:** on car insurance claims, do three agents with a review step catch more problems than one agent, and what do the extra calls cost?
+**The question:** on car insurance claims, do three agents with a review step catch more problems than one agent, and is that because the work is split up or only because it gets checked twice? What do the extra calls cost?
 
 ## Goals
 
@@ -14,7 +14,7 @@ A portfolio project that shows a multi-agent system kept under control, and meas
 2. Never pay: the system has no payout action. Approval only records a person's answer.
 3. Stop every run: step, retry and token limits enforced in code.
 4. Resume or replay a run from a saved point.
-5. Compare three agents with one agent on the same claims.
+5. Compare three versions on the same claims: one agent, one agent that checks its own work, and three agents.
 
 **Not goals:** web interface, server, real claims handling, price checking, photos, fine-tuning, support for several model providers.
 
@@ -64,9 +64,18 @@ The crash account itself is given to the agents as the "crash report". `DAMPLANE
 | `damage_mismatch` | the estimate lists parts from the opposite side of the car | agent |
 | `story_mismatch` | the statement says the opposite side was hit; the estimate stays correct | agent |
 
-**Checks on the generated statement:** code requires it to name the intended side and not the opposite one, with three attempts before that crash is skipped. All development claims are read by Claude, and the README says so. They are never described as human-reviewed.
+**Checks on the generated statement:** code requires the phrase "the <intended side> of my car" and forbids "the <opposite side> of my car", with three attempts before that crash is skipped. The rule is tied to "my car" because ordinary statements name both sides ("the front of my car hit the back of theirs"). All development claims are read by Claude, and the README says so. They are never described as human-reviewed.
 
-**Sizes (call):** 20 development claims (10 clean, 2 per problem) and 100 test claims (50 clean, 10 per problem), from different crashes, with a fixed seed. Prompts and limits are settled on the development claims and committed before the test claims are run once.
+**Sizes (call):** from different crashes, with a fixed seed.
+
+| | Clean | `damage_mismatch` | `story_mismatch` | Each code-found problem | Total |
+|---|---|---|---|---|---|
+| Development | 10 | 7 | 7 | 2 | 30 |
+| Test | 42 | 20 | 20 | 6 | 100 |
+
+Most planted problems are the agent-found kind, because the code-found ones cannot separate the versions.
+
+**If it is too easy (rule fixed in advance):** if the single agent gets at least 13 of the 14 agent-found development claims right and wrongly queries at most 1 of 10 clean ones, both sets are rebuilt once in a harder form: the estimate has one wrong-side part among correct ones, and the statement mentions the wrong side only in passing. Whatever happens after that is reported.
 
 ## How a claim runs
 
@@ -80,11 +89,11 @@ any limit reached -> escalated, waits for a person
 - **Extractor** (model): reads the papers as text and fills typed fields: dates, amounts, limit, policy number, parts, prior claims.
 - **Code checks:** the three rules above, run on the extracted fields. No model.
 - **Investigator** (model): compares the crash report with the statement and the estimate. Returns findings, each with a problem type and an exact quote from the papers.
-- **Reviewer** (model): accepts the investigator's findings or sends them back with typed reasons. Code first rejects any quote that is not in the papers.
+- **Reviewer** (model): reads the papers and the findings, including an empty list. It accepts, or sends the work back with typed reasons: `missed_problem`, `unsupported_finding` or `wrong_type`.
 - **Recommendation** (code): any finding means `query`, none means `pay`. A run that hits a limit is `escalated`.
 - **Person:** the graph pauses with LangGraph `interrupt()`. `casefile approve` or `casefile reject` records the answer. Evaluation stops at the pause and never invents an approval.
 
-Agents pass typed Pydantic objects, never free text on its own. Ollama is given the JSON schema. An invalid answer gets one retry, which counts towards the limits, and then the run is escalated.
+Agents pass typed Pydantic objects, never free text on its own. Ollama is given the JSON schema. An answer that is invalid, or that quotes something not in the papers, gets one retry, which counts towards the limits, and then the run is escalated. This is the same in every version.
 
 **Limits (call, adjustable only on development claims):** 12 model calls, 2 send-backs, 30,000 tokens per claim. They are checked before each model call, so a run can pass the token limit by at most one call.
 
@@ -92,9 +101,19 @@ Agents pass typed Pydantic objects, never free text on its own. Ollama is given 
 
 **Trace:** one JSON line per step in `runs/<run>/trace.jsonl`: claim, step, tokens in and out, seconds, outcome.
 
-## The single agent
+## The versions compared
 
-One model call reads the same papers and returns the extracted fields and the findings together. The same code checks, quote check, JSON retry and recommendation rule apply. Same model, temperature 0, same seed. The only difference is splitting the work and reviewing it. It is built first, as the score to beat.
+All use the same papers, model, temperature 0, seed, code checks, retry rule, recommendation rule and limits, and the same wording to describe the problem types.
+
+| Version | What it does |
+|---|---|
+| `single` | One call returns the extracted fields and the findings together. Built first. |
+| `selfcheck` | `single`, then the same agent is shown its own answer and asked to accept or correct it, at most 2 times. |
+| `multi` | The three agents above. |
+
+`selfcheck` is the control. If `multi` beats `single` but not `selfcheck`, the gain came from checking twice, not from having several agents. The investigator's first answer is also scored, from the trace, to separate splitting from reviewing.
+
+**Fair tuning:** each version gets at most three prompt revisions, on development claims only, each logged with its score in `docs/tuning.md`.
 
 ## Models (call)
 
@@ -102,18 +121,20 @@ One model call reads the same papers and returns the extracted fields and the fi
 
 ## Measuring
 
-- **Main number:** share of the 20 test claims with an agent-found problem that were caught with the right type.
-- **Also:** the same for each problem type; share of clean claims wrongly queried; extraction accuracy per field; escalations; send-backs; calls, tokens and seconds per claim.
-- **Comparison:** the paired difference between the two versions with a 95% bootstrap interval over claims. With only 20 such claims the interval will be wide, and the README says so.
+- **Main number:** share of the 40 test claims with an agent-found problem that were *right*, meaning the findings are exactly the planted problem and nothing else. Reporting every type does not score.
+- **Next to it, always:** share of the 42 clean claims wrongly queried.
+- **Escalations:** a planted claim that is escalated counts as not caught, and a clean one as wrongly queried. The number of escalations is reported separately.
+- **Also:** results per problem type, extraction accuracy per field, send-backs, calls, tokens and seconds per claim.
+- **Comparison:** paired differences `multi` - `single` and `multi` - `selfcheck`, each with a 95% bootstrap interval over claims. 40 claims is still a small test, and the README says so.
 - **Cost:** tokens per claim are measured and charted. A money figure is an estimate from one published hosted price, cited with its date.
 
 ## Commands
 
-`casefile fetch`, `casefile build`, `casefile run --agent single|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
+`casefile fetch`, `casefile build`, `casefile run --agent single|selfcheck|multi --split dev|test`, `casefile approve|reject <thread>`, `casefile replay <thread>`, `casefile report`.
 
 ## Done means
 
-- 100 test claims run through both versions, each with its traced path.
+- 100 test claims run through all three versions, each with its traced path.
 - One run replayed from a mid-run checkpoint reaches the same recommendation and problem types.
 - A test with a scripted model shows a send-back that still finishes, and one that loops until the limit stops it. The real number of send-backs is reported, even if it is zero.
 - Tests show that no path reaches the end without a person's answer.
