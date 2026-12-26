@@ -40,7 +40,7 @@ A portfolio project that shows a multi-agent system kept under control, and meas
 
 **Real:** NHTSA Crash Investigation Sampling System (CISS), 2022 CSV files: `https://static.nhtsa.gov/nhtsa/downloads/CISS/2022/CISS_2022_CSV_files.zip`. The download is checked against a sha256 stored in the code. Used: `CRASH.SUMMARY` (written account), `CRASHYEAR`, `CRASHMONTH`, `GV.DAMPLANE` (side with the main damage), `GV.MODELYR`, and `Make` and `Model` from `VPICDECODE`. Read as latin-1.
 
-**Which crashes (call):** two vehicles; the insured vehicle is V1; its `DAMPLANE` is F, B, L or R; make, model and summary are present.
+**Which crashes (call):** two vehicles and one impact (`CRASH.EVENTS` is 1); the insured vehicle is V1; its `DAMPLANE` is F, B, L or R and no `CDC` row for it names another side, so damage on the opposite side cannot be genuine; the summary contains a word for that side; make and model are present.
 
 **Simulated, built from each crash:**
 
