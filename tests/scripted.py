@@ -4,7 +4,7 @@ import json
 
 from casefile.llm import Reply
 
-PAPERS = "Hood: $900\nTrunk lid: $700\nThe back of V1 was hit."
+PAPERS = "Hood: $900\nTrunk lid: $700\nThey hit the back of my car.\nThe back of V1 was hit."
 FIELDS = {
     "policy_number": "PN-1",
     "policy_start": "2022-01-01",
@@ -15,27 +15,37 @@ FIELDS = {
     "parts": ["Hood", "Trunk lid"],
     "prior_claims": [],
 }
-SIDES = {"report_side": "back", "statement_side": "back", "estimate_sides": ["front", "back"]}
-HOOD = {"type": "damage_mismatch", "quote": "Hood: $900"}
 
 
-def found(*findings):
-    return SIDES | {"findings": list(findings)}
+def reading(hood="back", statement="back", quote="Hood: $900"):
+    """What an agent reads off PAPERS. The hood on another side is a damage_mismatch."""
+    return {
+        "report": {"quote": "The back of V1 was hit.", "side": "back"},
+        "statement": {"quote": "They hit the back of my car.", "side": statement},
+        "estimate": [
+            {"quote": quote, "side": hood},
+            {"quote": "Trunk lid: $700", "side": "back"},
+        ],
+    }
 
 
-def answer(*findings, **fields):
-    return {"fields": FIELDS | fields, **found(*findings)}
+CLEAN = reading()
+DAMAGE = reading(hood="front")
 
 
-def recheck(accept, *findings):
-    return {"accept": accept, **found(*findings)}
+def answer(read=CLEAN, **fields):
+    return {"fields": FIELDS | fields, **read}
 
 
-ACCEPT = SIDES | {"accept": True, "reasons": []}
+def recheck(accept, read=CLEAN):
+    return {"accept": accept, **read}
 
 
-def reject(code="missed_problem", note="look at the hood"):
-    return SIDES | {"accept": False, "reasons": [{"code": code, "note": note}]}
+ACCEPT = {"accept": True, "reasons": []}
+
+
+def reject(code="misread_estimate", note="look at the hood"):
+    return {"accept": False, "reasons": [{"code": code, "note": note}]}
 
 
 class Scripted:

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from casefile import checks
-from casefile.models import Claim, Fields, Finding, PriorClaim
+from casefile.models import Claim, Fields, PriorClaim, Reading
 
 CODE_FOUND = {"expired_policy", "over_limit", "duplicate_claim"}
 
@@ -58,8 +58,26 @@ def test_code_problems(change, problems):
     ],
 )
 def test_bad_quotes(quote, bad):
-    finding = Finding(type="damage_mismatch", quote=quote)
-    assert checks.bad_quotes([finding], "Estimate\nTrunk lid: $900\n") == ([quote] if bad else [])
+    assert checks.bad_quotes([quote], "Estimate\nTrunk lid: $900\n") == ([quote] if bad else [])
+
+
+@pytest.mark.parametrize(
+    ("report", "statement", "estimate", "problems"),
+    [
+        ("back", "back", ["back", "back"], []),
+        ("back", "front", ["back", "back"], ["story_mismatch"]),
+        ("back", "back", ["back", "front"], ["damage_mismatch"]),
+        ("back", "front", ["front", "front"], ["damage_mismatch", "story_mismatch"]),
+        ("back", "back", [], []),
+    ],
+)
+def test_side_problems(report, statement, estimate, problems):
+    reading = Reading(
+        report={"quote": "r", "side": report},
+        statement={"quote": "s", "side": statement},
+        estimate=[{"quote": "e", "side": side} for side in estimate],
+    )
+    assert checks.side_problems(reading) == problems
 
 
 def test_recommend():

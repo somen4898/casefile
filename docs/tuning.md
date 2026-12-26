@@ -25,3 +25,12 @@ After revision 1, every model answer is capped at 2,000 tokens. A cut answer is 
 
 | Revision | Version | Agent-found right | Clean wrongly queried | Notes |
 |---|---|---|---|---|
+| 2 | single | 0/14 | 1/10 | Read the sides well, then listed both problem types nearly every time. The same answers score 10/14 and 0/10 if code compares the sides. |
+| 2 | selfcheck, multi | not run | not run | Counts as a revision for both. |
+
+**Revision 3, all versions, the last one.** Agents only read which side each paper points to, with a quote. Code compares the sides and names the problem. The reviewer and the self-check judge the reading, not the problems.
+
+Decided before revision 3 was run: all versions use one revision, the one with the most agent-found claims right summed over the three versions, among those run on all three. This replaces "each version keeps its own best", which would have let the wording differ between versions.
+
+| Revision | Version | Agent-found right | Clean wrongly queried | Notes |
+|---|---|---|---|---|

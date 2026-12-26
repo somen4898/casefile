@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     for name, text in [
         ("approve", "approve a waiting claim"),
         ("reject", "reject a waiting claim"),
-        ("replay", "run a claim again from its last finding-making step"),
+        ("replay", "run a claim again from its last reading step"),
     ]:
         commands.add_parser(name, help=text).add_argument("thread", help="e.g. multi-test-001")
     try:

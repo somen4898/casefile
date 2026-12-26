@@ -52,8 +52,14 @@ class Claim(BaseModel):
     truth: Fields
 
 
-class Finding(BaseModel):
-    """A problem only an agent can find, with the words that show it."""
-
-    type: AgentProblem
+class Evidence(BaseModel):
     quote: str
+    side: Side
+
+
+class Reading(BaseModel):
+    """Which side of the insured car each paper points to. Code compares them."""
+
+    report: Evidence
+    statement: Evidence
+    estimate: list[Evidence]

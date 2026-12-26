@@ -9,13 +9,13 @@ from typing import Literal
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from casefile import graph
-from casefile.models import Claim
+from casefile import checks, graph
+from casefile.models import Claim, Reading
 
 CLAIMS = Path("claims")
 RESULTS = Path("results")
 RUNS = Path("runs")
-FINDING_STEPS = ("answer", "recheck", "investigate")
+READING_STEPS = ("answer", "recheck", "investigate")
 
 
 def run_split(version: str, split: str, llm) -> None:
@@ -57,25 +57,27 @@ def decision(thread: str) -> str | None:
 
 
 def replay(thread: str, llm) -> tuple[dict, dict]:
-    """Run again from just before the last finding-making step, on a copy of the checkpoints."""
+    """Run again from just before the last reading step, on a copy of the checkpoints."""
     with closing(_connect(_checkpoints(thread))) as db, closing(_connect(":memory:")) as copy:
         db.backup(copy)
         compiled = _compiled(thread, llm, copy)
         before = _outcome(_state(compiled, thread).values)
         history = compiled.get_state_history(_config(thread))
-        point = next(s for s in history if s.next and s.next[0] in FINDING_STEPS)
+        point = next(s for s in history if s.next and s.next[0] in READING_STEPS)
         compiled.invoke(None, point.config)
         return before, _outcome(_state(compiled, thread).values)
 
 
 def _result(claim_id: str, version: str, state: graph.State) -> dict:
     trace = state["trace"]
-    firsts = [t for t in trace if t["step"] in FINDING_STEPS and t["outcome"] == "ok"]
+    firsts = [t for t in trace if t["step"] in READING_STEPS and t["outcome"] == "ok"]
     return {
         "claim": claim_id,
         "version": version,
         **_outcome(state),
-        "first_findings": [f["type"] for f in firsts[0]["output"]["findings"]] if firsts else [],
+        "first_findings": checks.side_problems(Reading.model_validate(firsts[0]["output"]))
+        if firsts
+        else [],
         "fields": state["fields"],
         "sendbacks": state["sendbacks"],
         "calls": state["calls"],

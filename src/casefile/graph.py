@@ -6,10 +6,10 @@ from typing import Annotated, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ValidationError, model_validator
 
 from casefile import checks
-from casefile.models import Fields, Finding, ProblemType, Side
+from casefile.models import Fields, ProblemType, Reading
 
 VERSIONS = ("single", "selfcheck", "multi")
 MAX_CALLS = 12
@@ -17,51 +17,34 @@ MAX_SENDBACKS = 2
 MAX_TOKENS = 30_000
 
 SYSTEM = "You check car insurance claims. Use only the papers you are given. Answer in JSON."
-PROBLEM_RULES = """The insured car is V1 in the crash report. Look for two problems. Each is its own \
-comparison with the crash report.
-- damage_mismatch: compare the repair estimate with the crash report. The estimate lists a part \
-from a side of V1 that the crash report does not say was hit.
-- story_mismatch: compare the driver's statement with the crash report. The statement says a \
-different side of the driver's car was hit than the crash report says for V1.
-If the estimate and the statement disagree with each other, report only the one that disagrees \
-with the crash report.
-First note which side each paper points to. Then give each problem you find with a quote copied \
-exactly from the papers that shows it. If there is no problem, give an empty list."""
-ACCEPT_RULES = """To accept means the list of findings is right as it stands. An empty list is right \
-for a claim without these problems. Do not accept only if a finding must be added, removed or \
-given the other type."""
+READING_RULES = """The insured car is V1 in the crash report. Read which side of V1 each paper \
+points to: front, back, left or right.
+- report: the side of V1 that was hit, from the crash report. Reports name both vehicles, so take \
+the side of V1 and not the side of V2.
+- statement: the side of their own car the driver says was hit or damaged.
+- estimate: one entry for each part, with the side of the car that part is on.
+Read each paper on its own. The papers may disagree, and you must not correct that. \
+Give each side with a quote copied exactly from that paper."""
+ACCEPT_RULES = """To accept means every side was read correctly, even if the papers disagree with \
+each other. Do not accept only if a side was misread."""
 EXTRACT_TASK = """Read the policy, claim form, estimate and prior claims, and fill in the fields. \
 Give part names without prices. List every prior claim."""
 
 
-class Sides(BaseModel):
-    """What the papers say, settled before any judgement. Free text here made the model ramble."""
-
-    report_side: Side = Field(description="side of V1 that was hit, from the crash report")
-    statement_side: Side = Field(description="side of their own car the driver says was hit")
-    estimate_sides: list[Side] = Field(description="sides of the car the estimated parts are on")
-
-
-class Investigation(Sides):
-    findings: list[Finding]
-
-
-class Answer(Sides):
+class Answer(Reading):
     fields: Fields
-    findings: list[Finding]
 
 
-class Recheck(Sides):
+class Recheck(Reading):
     accept: bool
-    findings: list[Finding]
 
 
 class Reason(BaseModel):
-    code: Literal["missed_problem", "unsupported_finding", "wrong_type"]
+    code: Literal["misread_report", "misread_statement", "misread_estimate"]
     note: str
 
 
-class Review(Sides):
+class Review(BaseModel):
     accept: bool
     reasons: list[Reason]
 
@@ -75,7 +58,7 @@ class Review(Sides):
 class State(TypedDict):
     papers: str
     fields: dict | None
-    findings: list[dict]
+    reading: dict | None
     code_problems: list[ProblemType]
     reasons: list[dict]
     sendbacks: int
@@ -91,7 +74,7 @@ def start(papers: str) -> State:
     return State(
         papers=papers,
         fields=None,
-        findings=[],
+        reading=None,
         code_problems=[],
         reasons=[],
         sendbacks=0,
@@ -105,7 +88,9 @@ def start(papers: str) -> State:
 
 
 def problems(state: State) -> list[ProblemType]:
-    return list(dict.fromkeys([*state["code_problems"], *(f["type"] for f in state["findings"])]))
+    if not state["reading"]:
+        return state["code_problems"]
+    return state["code_problems"] + checks.side_problems(Reading.model_validate(state["reading"]))
 
 
 def compile_graph(version: str, llm, checkpointer):
@@ -146,21 +131,21 @@ def compile_graph(version: str, llm, checkpointer):
         return updates | ({"fields": answer.model_dump(mode="json")} if answer else {})
 
     def investigate(state: State):
-        task = PROBLEM_RULES
+        task = READING_RULES
         if state["reasons"]:
             task += (
-                f"\n\nYour earlier findings: {json.dumps(state['findings'])}"
-                f"\nThe reviewer sent them back: {json.dumps(state['reasons'])}"
-                "\nLook again. Change your findings only if the papers support it."
+                f"\n\nYour earlier reading: {json.dumps(state['reading'])}"
+                f"\nThe reviewer sent it back: {json.dumps(state['reasons'])}"
+                "\nLook again. Change a side only if the papers support it."
             )
-        answer, updates = ask(state, "investigate", task, Investigation)
-        return updates | (_findings(answer) if answer else {})
+        answer, updates = ask(state, "investigate", task, Reading)
+        return updates | (_reading(answer) if answer else {})
 
     def review(state: State):
         task = (
-            f"{PROBLEM_RULES}\n\nAn investigator has already looked. You are the reviewer: "
-            "check the findings against the papers yourself, then accept them or send them back "
-            f"with reasons. {ACCEPT_RULES}\nFindings: {json.dumps(state['findings'])}"
+            f"{READING_RULES}\n\nAn investigator has already done this. You are the reviewer: "
+            "check the reading against the papers yourself, then accept it or send it back "
+            f"with reasons. {ACCEPT_RULES}\nReading: {json.dumps(state['reading'])}"
         )
         answer, updates = ask(state, "review", task, Review)
         if not answer or answer.accept:
@@ -171,30 +156,24 @@ def compile_graph(version: str, llm, checkpointer):
         return updates | {"reasons": reasons, "sendbacks": state["sendbacks"] + 1}
 
     def answer_all(state: State):
-        answer, updates = ask(state, "answer", f"{EXTRACT_TASK}\n\n{PROBLEM_RULES}", Answer)
+        answer, updates = ask(state, "answer", f"{EXTRACT_TASK}\n\n{READING_RULES}", Answer)
         if not answer:
             return updates
-        return updates | _findings(answer) | {"fields": answer.fields.model_dump(mode="json")}
+        return updates | _reading(answer) | {"fields": answer.fields.model_dump(mode="json")}
 
     def recheck(state: State):
         task = (
-            f"{PROBLEM_RULES}\n\nYou have already looked. Check your own findings against the "
-            "papers, then accept them, or do not accept and give the corrected list. "
-            f"{ACCEPT_RULES}\nFindings: {json.dumps(state['findings'])}"
+            f"{READING_RULES}\n\nYou have already done this. Check your own reading against the "
+            "papers, then accept it, or do not accept and give the corrected reading. "
+            f"{ACCEPT_RULES}\nReading: {json.dumps(state['reading'])}"
         )
         answer, updates = ask(state, "recheck", task, Recheck)
         if not answer or answer.accept:
             return updates | {"reasons": []}
-        # `reasons` only marks that another look is due; the corrected list is the message.
+        # `reasons` only marks that another look is due; the corrected reading is the message.
         again = [{"code": "corrected"}] if state["sendbacks"] + 1 < MAX_SENDBACKS else []
-        return (
-            updates
-            | _findings(answer)
-            | {
-                "reasons": again,
-                "sendbacks": state["sendbacks"] + 1,
-            }
-        )
+        corrected = {"reasons": again, "sendbacks": state["sendbacks"] + 1}
+        return updates | _reading(answer) | corrected
 
     def check(state: State):
         found = checks.code_problems(Fields.model_validate(state["fields"]))
@@ -248,8 +227,8 @@ def compile_graph(version: str, llm, checkpointer):
     return graph.compile(checkpointer=checkpointer)
 
 
-def _findings(answer) -> dict:
-    return {"findings": [f.model_dump() for f in answer.findings]}
+def _reading(answer: Reading) -> dict:
+    return {"reading": answer.model_dump(include=set(Reading.model_fields))}
 
 
 def _parse(text: str, kind: type[BaseModel], papers: str):
@@ -257,5 +236,8 @@ def _parse(text: str, kind: type[BaseModel], papers: str):
         answer = kind.model_validate_json(text)
     except ValidationError as error:
         return None, "; ".join(f"{e['loc']}: {e['msg']}" for e in error.errors())
-    bad = checks.bad_quotes(getattr(answer, "findings", []), papers)
+    if not isinstance(answer, Reading):
+        return answer, ""
+    evidence = [answer.report, answer.statement, *answer.estimate]
+    bad = checks.bad_quotes([e.quote for e in evidence], papers)
     return answer, f"these quotes are not in the papers: {bad}" if bad else ""

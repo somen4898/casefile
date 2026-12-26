@@ -2,7 +2,7 @@ import json
 import urllib.request
 
 import pytest
-from scripted import ACCEPT, FIELDS, HOOD, PAPERS, Scripted, answer, found, reject
+from scripted import ACCEPT, CLEAN, DAMAGE, FIELDS, PAPERS, Scripted, answer, reject
 
 from casefile import cli, llm, run
 from casefile.models import Claim
@@ -34,8 +34,8 @@ def results(version="single"):
 
 
 def test_a_result_line_says_what_happened():
-    replies = [FIELDS, found(), reject(), found(HOOD), ACCEPT]
-    run.run_split("multi", "dev", Scripted(*replies, FIELDS, found(), ACCEPT))
+    replies = [FIELDS, CLEAN, reject(), DAMAGE, ACCEPT]
+    run.run_split("multi", "dev", Scripted(*replies, FIELDS, CLEAN, ACCEPT))
     first, second = results("multi")
     steps = first.pop("trace")
     assert first == {
@@ -58,7 +58,7 @@ def test_a_result_line_says_what_happened():
 
 
 def test_first_findings_skip_invalid_answers():
-    run.run_split("single", "dev", Scripted("not json", answer(HOOD), answer()))
+    run.run_split("single", "dev", Scripted("not json", answer(DAMAGE), answer()))
     assert results()[0]["first_findings"] == ["damage_mismatch"]
 
 
@@ -79,9 +79,9 @@ def test_rerunning_skips_finished_claims():
 def test_a_stopped_run_continues_where_it_was():
     down = llm.Unreachable("Ollama is not reachable")
     with pytest.raises(llm.Unreachable):
-        run.run_split("multi", "dev", Scripted(FIELDS, found(), ACCEPT, FIELDS, down))
+        run.run_split("multi", "dev", Scripted(FIELDS, CLEAN, ACCEPT, FIELDS, down))
     assert [r["claim"] for r in results("multi")] == ["dev-001"]
-    model = Scripted(found(), ACCEPT)
+    model = Scripted(CLEAN, ACCEPT)
     run.run_split("multi", "dev", model)
     assert [r["claim"] for r in results("multi")] == ["dev-001", "dev-002"]
     assert results("multi")[1]["path"] == ["extract", "check", "investigate", "review"]
@@ -90,7 +90,7 @@ def test_a_stopped_run_continues_where_it_was():
 def test_deleting_the_results_starts_over(project):
     run.run_split("single", "dev", Scripted(answer(), answer()))
     (project / "results/dev/single.jsonl").unlink()
-    run.run_split("single", "dev", Scripted(answer(HOOD), answer(HOOD)))
+    run.run_split("single", "dev", Scripted(answer(DAMAGE), answer(DAMAGE)))
     assert [r["recommendation"] for r in results()] == ["query", "query"]
 
 
@@ -113,13 +113,13 @@ def test_deciding_an_unknown_claim_is_refused(project, thread):
 
 
 def test_replay_repeats_the_last_findings_step_without_touching_the_run():
-    replies = [FIELDS, found(), reject(), found(HOOD), ACCEPT]
-    run.run_split("multi", "dev", Scripted(*replies, FIELDS, found(), ACCEPT))
-    model = Scripted(found(HOOD), ACCEPT)
+    replies = [FIELDS, CLEAN, reject(), DAMAGE, ACCEPT]
+    run.run_split("multi", "dev", Scripted(*replies, FIELDS, CLEAN, ACCEPT))
+    model = Scripted(DAMAGE, ACCEPT)
     before, after = run.replay("multi-dev-001", model)
     assert before == after == {"recommendation": "query", "problems": ["damage_mismatch"]}
     assert "look at the hood" in model.prompts[0]
-    different = run.replay("multi-dev-001", Scripted(found(), ACCEPT))
+    different = run.replay("multi-dev-001", Scripted(CLEAN, ACCEPT))
     assert different[0] == before and different[1]["recommendation"] == "pay"
     run.decide("multi-dev-001", "approve")
 

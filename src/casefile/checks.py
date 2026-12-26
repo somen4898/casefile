@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from casefile.models import Fields, Finding, ProblemType
+from casefile.models import AgentProblem, Fields, ProblemType, Reading
 
 
 def code_problems(fields: Fields) -> list[ProblemType]:
@@ -17,9 +17,18 @@ def code_problems(fields: Fields) -> list[ProblemType]:
     return problems
 
 
-def bad_quotes(findings: list[Finding], papers: str) -> list[str]:
+def side_problems(reading: Reading) -> list[AgentProblem]:
+    problems: list[AgentProblem] = []
+    if any(part.side != reading.report.side for part in reading.estimate):
+        problems.append("damage_mismatch")
+    if reading.statement.side != reading.report.side:
+        problems.append("story_mismatch")
+    return problems
+
+
+def bad_quotes(quotes: list[str], papers: str) -> list[str]:
     text = _plain(papers)
-    return [f.quote for f in findings if not _plain(f.quote) or _plain(f.quote) not in text]
+    return [q for q in quotes if not _plain(q) or _plain(q) not in text]
 
 
 def recommend(problems: list[ProblemType]) -> Literal["pay", "query"]:
