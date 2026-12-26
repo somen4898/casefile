@@ -33,8 +33,14 @@ class Ollama:
                 {"role": "user", "content": prompt},
             ],
             "stream": False,
-            # Ollama defaults to a small window and silently cuts the start of longer prompts.
-            "options": {"temperature": self._temperature, "seed": 0, "num_ctx": 16384},
+            "options": {
+                "temperature": self._temperature,
+                "seed": 0,
+                # Ollama defaults to a small window and silently cuts the start of longer prompts.
+                "num_ctx": 16384,
+                # The model can loop forever; a cut answer is invalid JSON and gets the retry.
+                "num_predict": 2000,
+            },
         }
         if self._model.startswith("qwen"):
             body["think"] = False  # gemma3 has no thinking mode to switch off

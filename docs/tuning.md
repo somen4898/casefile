@@ -16,3 +16,12 @@ Decided before revision 1 was written: the "too easy" rule in the design (13 of 
 
 | Revision | Version | Agent-found right | Clean wrongly queried | Notes |
 |---|---|---|---|---|
+| 1 | single | 8/11, stopped | 3/10 | Stopped at claim 27 of 30. The model argued with itself in the free-text reasoning, flagged clean claims, and on dev-027 wrote over 10,000 tokens until the 5-minute timeout. |
+| 1 | selfcheck, multi | not run | not run | Dropped with the single agent's round. It still counts as a revision for both. |
+
+After revision 1, every model answer is capped at 2,000 tokens. A cut answer is invalid and gets the normal single retry.
+
+**Revision 2, all versions.** The free-text reasoning is replaced by three typed facts in every judging step: the side the crash report gives, the side the driver gives, and the sides the estimate covers.
+
+| Revision | Version | Agent-found right | Clean wrongly queried | Notes |
+|---|---|---|---|---|

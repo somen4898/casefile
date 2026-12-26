@@ -6,10 +6,10 @@ from typing import Annotated, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
-from pydantic import BaseModel, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from casefile import checks
-from casefile.models import Fields, Finding, ProblemType
+from casefile.models import Fields, Finding, ProblemType, Side
 
 VERSIONS = ("single", "selfcheck", "multi")
 MAX_CALLS = 12
@@ -25,8 +25,8 @@ from a side of V1 that the crash report does not say was hit.
 different side of the driver's car was hit than the crash report says for V1.
 If the estimate and the statement disagree with each other, report only the one that disagrees \
 with the crash report.
-Give each problem you find with a quote copied exactly from the papers that shows it. \
-If there is no problem, give an empty list. Keep your reasoning to a few short sentences."""
+First note which side each paper points to. Then give each problem you find with a quote copied \
+exactly from the papers that shows it. If there is no problem, give an empty list."""
 ACCEPT_RULES = """To accept means the list of findings is right as it stands. An empty list is right \
 for a claim without these problems. Do not accept only if a finding must be added, removed or \
 given the other type."""
@@ -34,19 +34,24 @@ EXTRACT_TASK = """Read the policy, claim form, estimate and prior claims, and fi
 Give part names without prices. List every prior claim."""
 
 
-class Investigation(BaseModel):
-    reasoning: str
+class Sides(BaseModel):
+    """What the papers say, settled before any judgement. Free text here made the model ramble."""
+
+    report_side: Side = Field(description="side of V1 that was hit, from the crash report")
+    statement_side: Side = Field(description="side of their own car the driver says was hit")
+    estimate_sides: list[Side] = Field(description="sides of the car the estimated parts are on")
+
+
+class Investigation(Sides):
     findings: list[Finding]
 
 
-class Answer(BaseModel):
+class Answer(Sides):
     fields: Fields
-    reasoning: str
     findings: list[Finding]
 
 
-class Recheck(BaseModel):
-    reasoning: str
+class Recheck(Sides):
     accept: bool
     findings: list[Finding]
 
@@ -56,8 +61,7 @@ class Reason(BaseModel):
     note: str
 
 
-class Review(BaseModel):
-    reasoning: str
+class Review(Sides):
     accept: bool
     reasons: list[Reason]
 

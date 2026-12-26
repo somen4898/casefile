@@ -15,11 +15,12 @@ FIELDS = {
     "parts": ["Hood", "Trunk lid"],
     "prior_claims": [],
 }
+SIDES = {"report_side": "back", "statement_side": "back", "estimate_sides": ["front", "back"]}
 HOOD = {"type": "damage_mismatch", "quote": "Hood: $900"}
 
 
 def found(*findings):
-    return {"reasoning": "r", "findings": list(findings)}
+    return SIDES | {"findings": list(findings)}
 
 
 def answer(*findings, **fields):
@@ -30,11 +31,11 @@ def recheck(accept, *findings):
     return {"accept": accept, **found(*findings)}
 
 
-ACCEPT = {"reasoning": "r", "accept": True, "reasons": []}
+ACCEPT = SIDES | {"accept": True, "reasons": []}
 
 
 def reject(code="missed_problem", note="look at the hood"):
-    return {"reasoning": "r", "accept": False, "reasons": [{"code": code, "note": note}]}
+    return SIDES | {"accept": False, "reasons": [{"code": code, "note": note}]}
 
 
 class Scripted:

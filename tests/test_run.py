@@ -152,7 +152,8 @@ def test_the_adapter_sends_the_schema_and_reads_the_counts(monkeypatch):
     reply = llm.Ollama("qwen3.5:9b").complete("s", "p", {"type": "object"})
     assert (reply.text, reply.tokens_in, reply.tokens_out) == ("{}", 7, 3)
     assert sent["format"] == {"type": "object"} and sent["think"] is False
-    assert sent["options"] == {"temperature": 0, "seed": 0, "num_ctx": 16384}
+    options = {"temperature": 0, "seed": 0, "num_ctx": 16384, "num_predict": 2000}
+    assert sent["options"] == options
 
 
 def test_the_command_says_ollama_is_down(monkeypatch, capsys):
