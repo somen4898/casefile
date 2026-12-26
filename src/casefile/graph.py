@@ -17,14 +17,21 @@ MAX_SENDBACKS = 2
 MAX_TOKENS = 30_000
 
 SYSTEM = "You check car insurance claims. Use only the papers you are given. Answer in JSON."
-PROBLEM_RULES = """Look for these two problems. The insured car is V1 in the crash report.
-- damage_mismatch: the repair estimate lists a part from a side of V1 that the crash report does \
-not say was hit.
-- story_mismatch: the driver's statement says a different side of their car was hit than the crash \
-report says for V1.
+PROBLEM_RULES = """The insured car is V1 in the crash report. Look for two problems. Each is its own \
+comparison with the crash report.
+- damage_mismatch: compare the repair estimate with the crash report. The estimate lists a part \
+from a side of V1 that the crash report does not say was hit.
+- story_mismatch: compare the driver's statement with the crash report. The statement says a \
+different side of the driver's car was hit than the crash report says for V1.
+If the estimate and the statement disagree with each other, report only the one that disagrees \
+with the crash report.
 Give each problem you find with a quote copied exactly from the papers that shows it. \
 If there is no problem, give an empty list. Keep your reasoning to a few short sentences."""
-EXTRACT_TASK = "Read the policy, claim form, estimate and prior claims, and fill in the fields."
+ACCEPT_RULES = """To accept means the list of findings is right as it stands. An empty list is right \
+for a claim without these problems. Do not accept only if a finding must be added, removed or \
+given the other type."""
+EXTRACT_TASK = """Read the policy, claim form, estimate and prior claims, and fill in the fields. \
+Give part names without prices. List every prior claim."""
 
 
 class Investigation(BaseModel):
@@ -149,7 +156,7 @@ def compile_graph(version: str, llm, checkpointer):
         task = (
             f"{PROBLEM_RULES}\n\nAn investigator has already looked. You are the reviewer: "
             "check the findings against the papers yourself, then accept them or send them back "
-            f"with reasons.\nFindings: {json.dumps(state['findings'])}"
+            f"with reasons. {ACCEPT_RULES}\nFindings: {json.dumps(state['findings'])}"
         )
         answer, updates = ask(state, "review", task, Review)
         if not answer or answer.accept:
@@ -168,8 +175,8 @@ def compile_graph(version: str, llm, checkpointer):
     def recheck(state: State):
         task = (
             f"{PROBLEM_RULES}\n\nYou have already looked. Check your own findings against the "
-            "papers, then accept them, or do not accept and give the corrected list.\n"
-            f"Findings: {json.dumps(state['findings'])}"
+            "papers, then accept them, or do not accept and give the corrected list. "
+            f"{ACCEPT_RULES}\nFindings: {json.dumps(state['findings'])}"
         )
         answer, updates = ask(state, "recheck", task, Recheck)
         if not answer or answer.accept:
