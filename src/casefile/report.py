@@ -6,9 +6,9 @@ from math import ceil
 from pathlib import Path
 from typing import get_args
 
+from casefile.graph import VERSIONS
 from casefile.models import AgentProblem, Claim, Fields, ProblemType
 
-VERSIONS = ("single", "selfcheck", "multi")
 RESAMPLES = 10_000
 
 
@@ -155,8 +155,8 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
         "",
         "## Giving up and sending back",
         "",
-        "Escalated: claims handed to a person unfinished. Send-backs: times a reviewer returned",
-        "the work, over all claims.",
+        "Escalated: claims handed to a person unfinished. Send-backs: times the reviewer returned",
+        "the work, or `selfcheck` corrected its own answer, over all claims.",
         "",
         *_table(["Version", "Escalated", "Send-backs"], stops),
         "",
