@@ -20,14 +20,26 @@ that checks its own work, and `multi` is three agents with a review step.
 
 ## Is the difference real?
 
-How many more planted problems `multi` caught right, in percentage points, on the same
-claims. The 95% interval shows how much luck could move that number. If it includes zero,
-this test cannot tell the two versions apart.
+How many more planted problems `multi` caught right, and how many more clean claims it
+wrongly queried, in percentage points on the same claims. The 95% intervals show how much
+luck could move those numbers. If one includes zero, this test cannot tell the two versions
+apart on that number.
 
-| Comparison | Difference | 95% interval |
+| Comparison | Caught right | 95% interval | Wrongly queried | 95% interval |
+| --- | --- | --- | --- | --- |
+| multi - single | -7 | -29 to +14 | +10 | +0 to +30 |
+| multi - selfcheck | -14 | -43 to +14 | +10 | +0 to +30 |
+
+## If the last answer had been kept
+
+At the send-back limit `multi` hands the claim over unfinished, which counts as wrong.
+At its own limit `selfcheck` keeps its last answer, which can still be right. This is what
+`multi` would score under the rule `selfcheck` had. It was worked out after the test.
+
+| Version | Caught right | Clean claims wrongly queried |
 | --- | --- | --- |
-| multi - single | -7 | -29 to +14 |
-| multi - selfcheck | -14 | -43 to +14 |
+| multi | 10/14 (71%) | 1/10 (10%) |
+| multi, last answer kept | 12/14 (86%) | 1/10 (10%) |
 
 ## Each problem type
 

@@ -115,6 +115,11 @@ All use the same papers, model, temperature 0, seed, code checks, retry rule, re
 
 **Fair tuning:** at most three prompt revisions, on development claims only, each logged with its score in `docs/tuning.md`. All versions use the same revision, because the only difference between them should be splitting and reviewing.
 
+**Two differences found after the test**, by the final review. They were not intended, the README reports both, and the prompts and results were left as they were:
+
+- At the send-back limit `multi` is escalated, which scores as wrong. `selfcheck` keeps its last answer. The report also gives the score for `multi` under the second rule.
+- The reviewer gives its verdict before its reasons. `selfcheck` gives its verdict after its corrected reading.
+
 ## Models (call)
 
 `qwen3.5:9b` for every agent, with thinking off. `gemma3:12b` only writes statements, so the model being tested did not write its own test.

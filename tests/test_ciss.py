@@ -1,5 +1,8 @@
 import csv
+import http.client
 import io
+import urllib.error
+import urllib.request
 import zipfile
 
 import pytest
@@ -68,3 +71,16 @@ def test_fetch_rejects_a_bad_checksum(tmp_path):
     with pytest.raises(ValueError, match="checksum"):
         ciss.fetch(target, url=source.as_uri())
     assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    "error", [http.client.IncompleteRead(b"half"), urllib.error.URLError("no route")]
+)
+def test_fetch_reports_a_broken_connection(tmp_path, monkeypatch, error):
+    def urlopen(url, timeout):
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    with pytest.raises(ValueError, match="could not download"):
+        ciss.fetch(tmp_path / "c.zip")
+    assert not (tmp_path / "c.zip").exists()

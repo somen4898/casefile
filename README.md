@@ -1,6 +1,6 @@
 # Casefile
 
-**Do three AI agents with a review step check car insurance claims better than one agent? Here, no.**
+**Do three AI agents with a review step check car insurance claims better than one agent? Here, no: they caught about as many problems at best, and cost 2.7 times the tokens.**
 
 Casefile reads the papers of a claim, looks for problems, recommends *pay* or *query*, and then waits for a person. I built it three ways and ran each version once on the same 100 claims, which are based on real US crashes. I planted a known problem in 58 of them and left 42 clean. Everything runs on a laptop with a local model and costs nothing.
 
@@ -17,14 +17,20 @@ Casefile reads the papers of a claim, looks for problems, recommends *pay* or *q
 - **Caught right:** the version reported exactly the planted problem and nothing else. Only the 40 claims whose problem needs an agent to find it count here.
 - **Clean claims wrongly queried:** nothing was wrong with the claim, but it was flagged or not finished.
 
-Three agents caught fewer problems, queried more clean claims and used 2.7 times the tokens. The gap could still be luck, because the interval reaches zero:
+Three agents used 2.7 times the tokens and queried more clean claims. How they did at catching problems depends on one rule. When the reviewer keeps refusing, the claim goes to a person unfinished, and I had decided before the test that this counts as not caught. When the self-checking agent keeps correcting itself, its last answer is kept. Under that same rule the three agents score about the same as one:
 
-| Comparison | Difference in points | 95% interval |
+| Version | Caught right | Clean claims wrongly queried |
 | --- | --- | --- |
-| multi - single | -15 | -30 to +0 |
-| multi - selfcheck | -15 | -30 to +0 |
+| multi, last answer kept | 34/40 (85%) | 7/42 (17%) |
 
-So the fair reading is: no sign that three agents helped, and some sign that they hurt.
+So the fair reading is: **three agents were no better at catching problems, and probably worse at leaving clean claims alone.** These are the differences in percentage points under the rule set before the test:
+
+| Comparison | Caught right | 95% interval | Wrongly queried | 95% interval |
+| --- | --- | --- | --- | --- |
+| multi - single | -15 | -30 to +0 | +12 | +2 to +24 |
+| multi - selfcheck | -15 | -30 to +0 | +12 | +2 to +24 |
+
+An interval that reaches zero means the gap could be luck. The one for clean claims just misses zero, but it rests on only five claims.
 
 ### Why three agents didn't pay off
 
@@ -36,9 +42,9 @@ This compares the investigating agent's first answer with the end of the run:
 | clean | 35 | 0 | 0 | 7 |
 
 - **Splitting the work didn't help.** Before any review, the investigator was right on 32 of the 40 planted claims, against 33 for the single agent. On clean claims it was right on 35 of 42, against 40.
-- **The review lost more than it fixed.** The reviewer rejected 7 right answers until the run hit its limit, and fixed 2 wrong ones.
-- **It missed most real mistakes.** It accepted 13 wrong answers, including all 7 on clean claims.
-- **It decided before it thought.** The answer format asks for the verdict first and the reasons second. On one claim the reviewer answered "reject", then wrote: *"Conclusion: The reading is accurate based on the text provided. I should accept it."* By then the verdict was fixed. That is a flaw in my design as well as the model, and asking for the reasons first is the next thing I would test.
+- **The reviewer missed most real mistakes.** It accepted 13 wrong answers, including all 7 on clean claims, and got 2 fixed.
+- **It refused 7 right answers until the limit.** The answers never became wrong, but the claims went to a person unfinished.
+- **It decided before it thought.** The reviewer's answer format asks for the verdict first and the reasons second. In most of those 7 claims it answered "reject" and then argued for accepting. One ends: *"Conclusion: The reading is accurate based on the text provided. I should accept it."* By then the verdict was fixed. That is a flaw in my design as well as the model. The self-checking agent gives its verdict last, so it did not have this handicap. Asking the reviewer for its reasons first is the next thing I would test.
 
 The larger gain came from changing the task, not from adding agents. At first the agents had to name the problem. Now they only read which side of the car each paper points to, and code compares the sides. Together with clearer wording, that took the single agent from 6 to 11 right out of 14 development claims, and the three agents from 0 to 10 ([tuning log](docs/tuning.md)).
 
@@ -109,10 +115,11 @@ flowchart LR
 
 - **It is small.** With 40 planted claims, luck alone can move the scores by several points.
 - **The task is narrow.** It mostly measures whether an agent reads the right side of the right car. It says little about harder claims work.
+- **The versions differ in more than the number of agents.** The two differences above, what happens at the limit and when the verdict is given, both count against the three agents.
 - **One small model.** A stronger reviewer, or one that gives its reasons first, could change the result.
 - **The planted problems are plain.** Real fraud is subtler than parts from the opposite side of a car.
-- **No person has checked the claims.** Claude read the 30 development claims while building this. The 100 test claims were only checked by code, and a few statements may name both sides of the car.
-- **Tuning was limited.** There were three rounds, on the development claims only, with the same wording for every version. The test claims were run once, after the prompts were frozen.
+- **No person has checked the claims.** Claude read the 30 development claims while building this. The 100 test claims were only checked by code, and a few statements may name both sides of the car. An independent AI review found two crash reports (test-005 and test-046) that can fairly be read either way. Every version was marked wrong on both.
+- **Tuning was limited.** There were three rounds, on the development claims only, with the same wording for every version. Two of them ran only on the single agent, so its mistakes shaped the wording most. The test claims were run once, after the prompts were frozen.
 
 ## Run it
 
@@ -120,15 +127,16 @@ You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
 
 ```console
 $ uv sync
-$ uv run pytest -q                                    # no model needed
+$ uv run pytest -q                     # no model needed
 $ ollama pull qwen3.5:9b
-$ uv run casefile run --version multi --split dev     # single, selfcheck or multi
-$ uv run casefile report --split dev
-$ uv run casefile approve multi-dev-001               # or reject
+$ mv results/dev results/dev-original  # finished claims are skipped, so set mine aside
+$ for v in single selfcheck multi; do uv run casefile run --version $v --split dev; done
+$ uv run casefile report --split dev   # writes results/dev/REPORT.md
 $ uv run casefile replay multi-dev-001
+$ uv run casefile approve multi-dev-001   # or reject
 ```
 
-Finished claims are skipped, so move `results/dev` out of the way first to run them again. The approve, reject and replay commands need a run made on your own machine, because the saved steps are not in the repo.
+The three runs took about 25 minutes on my laptop. Approve, reject and replay need a run made on your own machine, because the saved steps are not in the repo.
 
 The claims are in `claims/`. To build them again, run `ollama pull gemma3:12b`, `uv run casefile fetch` and `uv run casefile build`. The download is checked against a fixed checksum.
 

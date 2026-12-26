@@ -53,8 +53,9 @@ class Ollama:
         try:
             with urllib.request.urlopen(request, timeout=300) as response:
                 answer = json.load(response)
-        except urllib.error.HTTPError:
-            raise  # Ollama answered; hiding its error as "unreachable" would mislead
+        except urllib.error.HTTPError as error:
+            # Ollama answered, for example that the model is not installed.
+            raise ValueError(f"Ollama refused the request: {error.read().decode()}") from error
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             raise Unreachable(f"Ollama is not reachable at {URL}: {error}") from error
         return Reply(

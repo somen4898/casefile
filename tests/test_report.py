@@ -128,8 +128,8 @@ def test_main_table_numbers(tmp_path):
 def test_other_numbers(tmp_path):
     build(tmp_path, example())
     text = write(tmp_path)
-    assert "| multi - single | +50 | +0 to +100 |" in text
-    assert "| multi - selfcheck | +100 | +100 to +100 |" in text
+    assert "| multi - single | +50 | +0 to +100 | +0 | +0 to +0 |" in text
+    assert "| multi - selfcheck | +100 | +100 to +100 | -100 | -100 to -100 |" in text
     assert "| expired_policy | 1/1 (100%) | 0/1 (0%) | 1/1 (100%) |" in text
     assert "| planted | 1 | 0 | 1 | 0 |" in text
     assert "| clean | 2 | 0 | 0 | 0 |" in text
@@ -151,6 +151,15 @@ def test_a_right_first_answer_lost_in_review_is_counted(tmp_path):
     text = write(tmp_path)
     assert "| planted | 0 | 1 | 1 | 0 |" in text
     assert "| clean | 1 | 0 | 0 | 1 |" in text
+    assert "| multi | 1/2 (50%) | 1/2 (50%) |" in text
+    assert "| multi, last answer kept | 2/2 (100%) | 1/2 (50%) |" in text
+
+
+def test_keeping_the_last_answer_only_forgives_the_sendback_limit(tmp_path):
+    rows = example()
+    rows["multi"][2] = result("c1", "multi", escalated="two invalid answers")
+    build(tmp_path, rows)
+    assert "| multi, last answer kept | 2/2 (100%) | 1/2 (50%) |" in write(tmp_path)
 
 
 def test_paired_interval():

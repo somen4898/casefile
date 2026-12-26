@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import http.client
 import io
 import re
 import urllib.request
@@ -18,8 +19,11 @@ SIDE_WORDS = {"front": r"\bfront", "back": r"\b(back|rear)", "left": r"\bleft", 
 
 
 def fetch(path: Path, url: str = URL, sha256: str = SHA256) -> None:
-    with urllib.request.urlopen(url, timeout=60) as response:
-        content = response.read()
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            content = response.read()
+    except (OSError, http.client.HTTPException) as error:
+        raise ValueError(f"could not download {url}: {error}") from error
     if hashlib.sha256(content).hexdigest() != sha256:
         raise ValueError(f"checksum mismatch for {url}: the file was cut short or has changed")
     path.parent.mkdir(parents=True, exist_ok=True)

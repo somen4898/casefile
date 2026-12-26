@@ -110,7 +110,19 @@ def test_call_limit_stops_the_next_call(monkeypatch):
     assert values["escalated"] == "call limit" and len(llm.prompts) == 2
 
 
-@pytest.mark.parametrize("bad", ["not json", reading(quote="Door: $5")])
+INVENTED = {"quote": "Invented.", "side": "back"}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "not json",
+        reading(quote="Door: $5"),
+        reading() | {"report": INVENTED},
+        reading() | {"statement": INVENTED},
+    ],
+    ids=["not json", "estimate quote", "report quote", "statement quote"],
+)
 def test_a_bad_answer_gets_one_retry(bad):
     values, llm = state("multi", FIELDS, bad, DAMAGE, ACCEPT)
     assert graph.problems(values) == ["damage_mismatch"]

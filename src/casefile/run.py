@@ -30,6 +30,8 @@ def run_split(version: str, split: str, llm) -> None:
     checkpoints.parent.mkdir(parents=True, exist_ok=True)
     lines = (CLAIMS / f"{split}.jsonl").read_text().splitlines()
     todo = [c for c in map(Claim.model_validate_json, lines) if c.id not in done]
+    if not todo:
+        print(f"{results} already has every claim. Move it away to run them again.")
     with closing(_connect(checkpoints)) as db, results.open("a") as out:
         compiled = graph.compile_graph(version, llm, SqliteSaver(db))
         for number, claim in enumerate(todo, 1):

@@ -72,22 +72,34 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
     claims = [Claim.model_validate_json(line) for line in text.splitlines()]
     runs = {v: _results(out / split / f"{v}.jsonl", claims) for v in VERSIONS}
 
-    def rights(version: str, *planted: str | None) -> list[bool]:
-        return [right(c, r) for c, r in zip(claims, runs[version]) if c.planted in planted]
+    def rights(rows: list[dict], *planted: str | None) -> list[bool]:
+        return [right(c, r) for c, r in zip(claims, rows) if c.planted in planted]
 
     agent = get_args(AgentProblem)
-    main = [
-        [v, _share(rights(v, *agent)), _share([not ok for ok in rights(v, None)])] for v in VERSIONS
-    ]
+
+    def main_row(name: str, rows: list[dict]) -> list[str]:
+        wrong = [not ok for ok in rights(rows, None)]
+        return [name, _share(rights(rows, *agent)), _share(wrong)]
+
+    main = [main_row(v, rows) for v, rows in runs.items()]
+    multi = runs["multi"]
+    last = [r | {"escalated": None} if r["escalated"] == "send-back limit" else r for r in multi]
+    kept = [main_row("multi", multi), main_row("multi, last answer kept", last)]
 
     differences = []
     for other in ("single", "selfcheck"):
-        mean, low, high = paired_interval(rights("multi", *agent), rights(other, *agent))
-        interval = f"{low * 100:+.0f} to {high * 100:+.0f}"
-        differences.append([f"multi - {other}", f"{mean * 100:+.0f}", interval])
+        row = [f"multi - {other}"]
+        for a, b in [
+            (rights(multi, *agent), rights(runs[other], *agent)),
+            # Swapped, because being wrong on a clean claim is what this column counts.
+            (rights(runs[other], None), rights(multi, None)),
+        ]:
+            mean, low, high = paired_interval(a, b)
+            row += [f"{mean * 100:+.0f}", f"{low * 100:+.0f} to {high * 100:+.0f}"]
+        differences.append(row)
 
     types = [t for part in get_args(ProblemType) for t in (get_args(part) or (part,))]
-    by_type = [[t, *(_share(rights(v, t)) for v in VERSIONS)] for t in types]
+    by_type = [[t, *(_share(rights(rows, t)) for rows in runs.values())] for t in types]
 
     review = []
     for name, planted in [("planted", agent), ("clean", (None,))]:
@@ -139,11 +151,23 @@ def write(split: str, claims_dir: Path = Path("claims"), out: Path = Path("resul
         "",
         "## Is the difference real?",
         "",
-        "How many more planted problems `multi` caught right, in percentage points, on the same",
-        "claims. The 95% interval shows how much luck could move that number. If it includes zero,",
-        "this test cannot tell the two versions apart.",
+        "How many more planted problems `multi` caught right, and how many more clean claims it",
+        "wrongly queried, in percentage points on the same claims. The 95% intervals show how much",
+        "luck could move those numbers. If one includes zero, this test cannot tell the two versions",
+        "apart on that number.",
         "",
-        *_table(["Comparison", "Difference", "95% interval"], differences),
+        *_table(
+            ["Comparison", "Caught right", "95% interval", "Wrongly queried", "95% interval"],
+            differences,
+        ),
+        "",
+        "## If the last answer had been kept",
+        "",
+        "At the send-back limit `multi` hands the claim over unfinished, which counts as wrong.",
+        "At its own limit `selfcheck` keeps its last answer, which can still be right. This is what",
+        "`multi` would score under the rule `selfcheck` had. It was worked out after the test.",
+        "",
+        *_table(["Version", "Caught right", "Clean claims wrongly queried"], kept),
         "",
         "## Each problem type",
         "",

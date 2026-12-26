@@ -1,4 +1,6 @@
+import io
 import json
+import urllib.error
 import urllib.request
 
 import pytest
@@ -69,11 +71,13 @@ def test_an_escalated_claim_has_no_first_findings_and_says_why():
     assert first["escalated"] == "two invalid answers"
 
 
-def test_rerunning_skips_finished_claims():
+def test_rerunning_skips_finished_claims_and_says_so(capsys):
     run.run_split("single", "dev", Scripted(answer(), answer()))
     before = results()
+    capsys.readouterr()
     run.run_split("single", "dev", Scripted())
     assert results() == before
+    assert "results/dev/single.jsonl already has every claim" in capsys.readouterr().out
 
 
 def test_a_stopped_run_continues_where_it_was():
@@ -121,6 +125,7 @@ def test_replay_repeats_the_last_findings_step_without_touching_the_run():
     assert "look at the hood" in model.prompts[0]
     different = run.replay("multi-dev-001", Scripted(CLEAN, ACCEPT))
     assert different[0] == before and different[1]["recommendation"] == "pay"
+    assert run.replay("multi-dev-001", Scripted(DAMAGE, ACCEPT))[0] == before
     run.decide("multi-dev-001", "approve")
 
 
@@ -161,6 +166,18 @@ def test_the_command_says_ollama_is_down(monkeypatch, capsys):
     with pytest.raises(SystemExit) as stop:
         cli.main(["run", "--version", "single", "--split", "dev"])
     assert "Ollama is not reachable" in str(stop.value.code)
+
+
+def test_the_command_passes_on_what_ollama_refused(monkeypatch):
+    def urlopen(request, timeout):
+        body = io.BytesIO(b'{"error":"model \'qwen3.5:9b\' not found"}')
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["run", "--version", "single", "--split", "dev"])
+    assert "model 'qwen3.5:9b' not found" in str(stop.value.code)
+    assert results() == []
 
 
 def test_the_command_refuses_an_unknown_claim():
