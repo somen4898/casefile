@@ -1,0 +1,93 @@
+# Results: test claims
+
+Three versions checked the same claims: `single` is one agent, `selfcheck` is one agent
+that checks its own work, and `multi` is three agents with a review step.
+
+## Main result
+
+- Caught right: of claims with a planted problem that only an agent can find, how many
+  were reported as exactly that problem and nothing else. Higher is better.
+- Wrongly queried: of claims with nothing wrong, how many were flagged or gave up.
+  Lower is better.
+
+<!-- results -->
+| Version | Caught right | Clean claims wrongly queried |
+| --- | --- | --- |
+| single | 33/40 (82%) | 2/42 (5%) |
+| selfcheck | 33/40 (82%) | 2/42 (5%) |
+| multi | 27/40 (68%) | 7/42 (17%) |
+<!-- /results -->
+
+## Is the difference real?
+
+How many more planted problems `multi` caught right, in percentage points, on the same
+claims. The 95% interval shows how much luck could move that number. If it includes zero,
+this test cannot tell the two versions apart.
+
+| Comparison | Difference | 95% interval |
+| --- | --- | --- |
+| multi - single | -15 | -30 to +0 |
+| multi - selfcheck | -15 | -30 to +0 |
+
+## Each problem type
+
+Claims with this problem that were reported as exactly that problem.
+
+| Problem | single | selfcheck | multi |
+| --- | --- | --- | --- |
+| expired_policy | 6/6 (100%) | 6/6 (100%) | 5/6 (83%) |
+| over_limit | 5/6 (83%) | 5/6 (83%) | 5/6 (83%) |
+| duplicate_claim | 6/6 (100%) | 6/6 (100%) | 5/6 (83%) |
+| damage_mismatch | 18/20 (90%) | 18/20 (90%) | 12/20 (60%) |
+| story_mismatch | 15/20 (75%) | 15/20 (75%) | 15/20 (75%) |
+
+## Before the review
+
+How often the first answer of the investigating agent in `multi` was already exactly
+right: 32/40 (80%) of the planted claims that only an agent can find.
+Compare with `multi` in the main result to see what the review changed.
+
+## Reading the papers
+
+How often each detail was copied correctly from the papers. No answer counts as wrong.
+
+| Detail | single | selfcheck | multi |
+| --- | --- | --- | --- |
+| policy_number | 100/100 (100%) | 100/100 (100%) | 99/100 (99%) |
+| policy_start | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| policy_end | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| limit | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| crash_date | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| amount | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| parts | 100/100 (100%) | 100/100 (100%) | 100/100 (100%) |
+| prior_claims | 100/100 (100%) | 100/100 (100%) | 99/100 (99%) |
+
+## Giving up and sending back
+
+Escalated: claims handed to a person unfinished. Send-backs: times the reviewer returned
+the work, or `selfcheck` corrected its own answer, over all claims.
+
+| Version | Escalated | Send-backs |
+| --- | --- | --- |
+| single | 0 | 0 |
+| selfcheck | 0 | 4 |
+| multi | 7 | 19 |
+
+## Cost per claim
+
+Averages. Calls are requests to the model, tokens are the pieces of text it read and
+wrote, and seconds are the time taken.
+
+| Version | Calls | Tokens | Seconds |
+| --- | --- | --- | --- |
+| single | 1.0 | 951 | 11.5 |
+| selfcheck | 2.0 | 1819 | 16.3 |
+| multi | 3.4 | 2551 | 19.0 |
+
+```mermaid
+xychart-beta
+    title "Mean tokens per claim"
+    x-axis [single, selfcheck, multi]
+    y-axis "Tokens" 0 --> 2807
+    bar [951, 1819, 2551]
+```
