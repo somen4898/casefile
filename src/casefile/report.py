@@ -10,7 +10,7 @@ from typing import get_args
 from casefile.graph import VERSIONS
 from casefile.models import AgentProblem, Claim, Fields, ProblemType
 
-RESAMPLES = 10_000
+RESAMPLES = 100_000
 # US dollars per million tokens for the same model, hosted. Every run here was local and free.
 PRICE_IN, PRICE_OUT = 0.10, 0.15
 PRICE_SOURCE = "[DeepInfra's price](https://deepinfra.com/Qwen/Qwen3.5-9B) on 2026-12-26"

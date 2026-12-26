@@ -6,6 +6,12 @@ import pytest
 from casefile import report
 from casefile.models import Claim, Fields, PriorClaim
 
+
+@pytest.fixture(autouse=True)
+def fewer_resamples(monkeypatch):
+    monkeypatch.setattr(report, "RESAMPLES", 1_000)
+
+
 TRUTH = Fields(
     policy_number="P-1",
     policy_start=date(2022, 1, 1),

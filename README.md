@@ -17,7 +17,7 @@ Casefile reads the papers of a claim, looks for problems, recommends *pay* or *q
 - **Caught right:** the version reported exactly the planted problem and nothing else. Only the 40 claims whose problem needs an agent to find it count here.
 - **Clean claims wrongly queried:** nothing was wrong with the claim, but it was flagged or not finished.
 
-Three agents used 2.7 times the tokens and queried more clean claims. How they did at catching problems depends on one rule. When the reviewer keeps refusing, the claim goes to a person unfinished, and I had decided before the test that this counts as not caught. When the self-checking agent keeps correcting itself, its last answer is kept. Under that same rule the three agents score about the same as one:
+Three agents used 2.7 times the tokens and queried more clean claims. How they did at catching problems depends on one rule. When the reviewer keeps refusing, the claim goes to a person unfinished, and I had decided before the test that this counts as not caught. When the self-checking agent keeps correcting itself, its last answer is kept. Under that same rule, which I worked out after the test, the three agents score about the same as one:
 
 | Version | Caught right | Clean claims wrongly queried |
 | --- | --- | --- |
@@ -27,8 +27,8 @@ So the fair reading is: **three agents were no better at catching problems, and 
 
 | Comparison | Caught right | 95% interval | Wrongly queried | 95% interval |
 | --- | --- | --- | --- | --- |
-| multi - single | -15 | -30 to +0 | +12 | +2 to +24 |
-| multi - selfcheck | -15 | -30 to +0 | +12 | +2 to +24 |
+| multi - single | -15 | -30 to +0 | +12 | +2 to +21 |
+| multi - selfcheck | -15 | -30 to +0 | +12 | +2 to +21 |
 
 An interval that reaches zero means the gap could be luck. The one for clean claims just misses zero, but it rests on only five claims.
 
@@ -44,7 +44,7 @@ This compares the investigating agent's first answer with the end of the run:
 - **Splitting the work didn't help.** Before any review, the investigator was right on 32 of the 40 planted claims, against 33 for the single agent. On clean claims it was right on 35 of 42, against 40.
 - **The reviewer missed most real mistakes.** It accepted 13 wrong answers, including all 7 on clean claims, and got 2 fixed.
 - **It refused 7 right answers until the limit.** The answers never became wrong, but the claims went to a person unfinished.
-- **It decided before it thought.** The reviewer's answer format asks for the verdict first and the reasons second. In most of those 7 claims it answered "reject" and then argued for accepting. One ends: *"Conclusion: The reading is accurate based on the text provided. I should accept it."* By then the verdict was fixed. That is a flaw in my design as well as the model. The self-checking agent gives its verdict last, so it did not have this handicap. Asking the reviewer for its reasons first is the next thing I would test.
+- **It decided before it thought.** The reviewer's answer format asks for the verdict first and the reasons second. In most of those 7 claims it answered "reject" and then argued for accepting. One ends: *"Conclusion: The reading is accurate based on the text provided. I should accept it."* The verdict was already written by then, which is probably why the reasons could not change it. That is a flaw in my design as well as the model, and the self-checking agent did not share it, because it gives its verdict last. Asking the reviewer for its reasons first is the next thing I would test.
 
 The larger gain came from changing the task, not from adding agents. At first the agents had to name the problem. Now they only read which side of the car each paper points to, and code compares the sides. Together with clearer wording, that took the single agent from 6 to 11 right out of 14 development claims, and the three agents from 0 to 10 ([tuning log](docs/tuning.md)).
 
@@ -115,7 +115,7 @@ flowchart LR
 
 - **It is small.** With 40 planted claims, luck alone can move the scores by several points.
 - **The task is narrow.** It mostly measures whether an agent reads the right side of the right car. It says little about harder claims work.
-- **The versions differ in more than the number of agents.** The two differences above, what happens at the limit and when the verdict is given, both count against the three agents.
+- **The versions differ in more than the number of agents.** Two differences are described above. What happens at the limit counts against the three agents, and when the verdict is given may do so too.
 - **One small model.** A stronger reviewer, or one that gives its reasons first, could change the result.
 - **The planted problems are plain.** Real fraud is subtler than parts from the opposite side of a car.
 - **No person has checked the claims.** Claude read the 30 development claims while building this. The 100 test claims were only checked by code, and a few statements may name both sides of the car. An independent AI review found two crash reports (test-005 and test-046) that can fairly be read either way. Every version was marked wrong on both.

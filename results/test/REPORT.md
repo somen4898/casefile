@@ -27,8 +27,8 @@ apart on that number.
 
 | Comparison | Caught right | 95% interval | Wrongly queried | 95% interval |
 | --- | --- | --- | --- | --- |
-| multi - single | -15 | -30 to +0 | +12 | +2 to +24 |
-| multi - selfcheck | -15 | -30 to +0 | +12 | +2 to +24 |
+| multi - single | -15 | -30 to +0 | +12 | +2 to +21 |
+| multi - selfcheck | -15 | -30 to +0 | +12 | +2 to +21 |
 
 ## If the last answer had been kept
 
